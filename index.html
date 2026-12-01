@@ -116,7 +116,7 @@
 <body>
 <div class="wrap">
   <header>
-    <div class="kick">Co-founder file &middot; v10</div>
+    <div class="kick">Co-founder file &middot; v11</div>
     <h1>Your money, live.</h1>
     <div class="sub">Tap any number and change it. Totals update as you type. Everything saves on your phone.</div>
     <div class="rates">
@@ -162,7 +162,7 @@
 
   <section>
     <h2>Life</h2>
-    <p class="hint">Food out, gym, Samira, the moto, the cat, therapy, household.</p>
+    <p class="hint">Food out, fitness, salsa, Samira, the moto, the cat, therapy, household.</p>
     <div class="grp" id="gLife"></div>
   </section>
 
@@ -197,7 +197,7 @@
 <script>
 (function(){
   "use strict";
-  var VERSION = 10;
+  var VERSION = 11;
   var KEY = "trev_budget_v3";
   var DEFAULTS = {
     rates: { usd: 18.6, cad: 13.2 },
@@ -218,12 +218,14 @@
       { cat:"Subscriptions", n:"Google Storage", a:4.27, c:"CAD" }
     ],
     life: [
-      { cat:"Eating out", n:"Eating out, gym, activities", a:200, c:"USD" },
+      { cat:"Eating out", n:"Eating out (restaurants, coffee)", a:140, c:"USD" },
       { cat:"Dating", n:"Samira (dates, mountain gas)", a:500, c:"USD" },
       { cat:"Transport", n:"Moto maintenance", a:400, c:"MXN" },
       { cat:"Pets", n:"Cat (food, litter, vet)", a:800, c:"MXN" },
       { cat:"Health", n:"Therapy, pharmacy", a:1000, c:"MXN" },
-      { cat:"Other", n:"Household, repairs, clothes", a:1200, c:"MXN" }
+      { cat:"Other", n:"Household, repairs, clothes", a:1200, c:"MXN" },
+      { cat:"Fitness", n:"Workout class, breathwork", a:40, c:"USD" },
+      { cat:"Entertainment", n:"Salsa, nights out", a:20, c:"USD" }
     ],
     one: [
       { cat:"Transport", n:"Moto battery", a:1000, c:"MXN" },
@@ -246,7 +248,7 @@
 
   // v5: real subscription amounts from the receipts (Oct 10 - Nov 3, 2026).
   // Only overrides numbers he never touched, so his own edits survive.
-  var MIG = 9;
+  var MIG = 10;
   var SUBS_OLD = { "Higgsfield":50, "Spotify":23, "Spotify (family)":23, "iCloud":15, "Google Storage":4 };
   var SUBS_NEW = { "Higgsfield":59, "Spotify":26.87, "Spotify (family)":26.87, "iCloud":14.55, "Google Storage":4.27 };
   var S = load();
@@ -279,6 +281,14 @@
           }
         }
         if(SUBS_NEW[out.subs[3].n] && /^Spotify/.test(out.subs[3].n)) out.subs[3].n = "Spotify (family)";
+        // v10: eating out, gym and activities was one line at $200. Fitness and
+        // entertainment now have their own lines, so the food line drops to $140.
+        for(var li=0; li<out.life.length; li++){
+          if(/eating out/i.test(out.life[li].n) && Number(out.life[li].a) === 200 && String(out.life[li].c).toUpperCase() === "USD"){
+            out.life[li].a = 140;
+            out.life[li].n = "Eating out (restaurants, coffee)";
+          }
+        }
         // v8: second car rental took November car income from 1,500 to 3,300
         for(var ei=0; ei<out.inc.length; ei++){
           if(/car rent/i.test(out.inc[ei].n) && Number(out.inc[ei].a) === 1500){
@@ -440,7 +450,7 @@
   // ================= BUDGET VS ACTUAL =================
   var ENDPOINT = "https://superagent-ccef9d3b.base44.app/functions/budgetActuals";
   var ACT = null;
-  var CATS = ["Rent","Groceries","Eating out","Transport","Utilities","Subscriptions","Dating","Health","Pets","Business","Other"];
+  var CATS = ["Rent","Groceries","Eating out","Fitness","Entertainment","Transport","Utilities","Subscriptions","Dating","Health","Pets","Business","Other"];
 
   function catOf(it){ return it && it.cat ? it.cat : "Other"; }
 
