@@ -89,6 +89,12 @@
   .pill.ok{background:rgba(95,191,130,.15);color:var(--green)}
   .pill.warn{background:rgba(232,182,76,.15);color:var(--gold)}
   .pill.bad{background:rgba(226,104,95,.15);color:var(--red)}
+  .mswitch{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
+  .mswitch button{background:var(--panel);border:1px solid var(--line);color:var(--mut);
+    border-radius:99px;padding:6px 13px;font-size:12px;font-weight:600;white-space:nowrap;
+    font-family:inherit;cursor:pointer}
+  .mswitch button.on{background:var(--gold);border-color:var(--gold);color:#15140f}
+  .mswitch button .k{opacity:.65;font-weight:500}
   .ref{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:5px 10px;font-size:11.5px;margin-left:6px}
   /* ---- breakdown / drill-down ---- */
   .arow .top{cursor:pointer}
@@ -130,6 +136,7 @@
   <section>
     <h2 id="aTitle">This month, for real</h2>
     <p class="hint">Your logged spending against the plan below. Tap a category to see what is inside it, then tap a line for the entries. <button class="ref" id="aRef">Refresh</button></p>
+    <div class="mswitch" id="aSwitch"></div>
     <div class="actuals" id="aBox"><div class="empty">Loading your spending...</div></div>
     <div class="note" id="aNote" style="display:none"></div>
   </section>
@@ -456,6 +463,33 @@
   }
 
   var EXP = {}, EXP2 = {};
+  var VIEW_MONTH = null;          // null means "whatever month it is now"
+  function savedView(){ try { return localStorage.getItem("trev_budget_view_month") || null; } catch(e){ return null; } }
+  function setView(m){ VIEW_MONTH = m; try { localStorage.setItem("trev_budget_view_month", m || ""); } catch(e){} }
+  function monthName(mk){
+    if(!mk) return "";
+    var y = Number(mk.slice(0,4)), m = Number(mk.slice(5,7));
+    if(!y || !m) return mk;
+    return new Date(y, m-1, 1).toLocaleString("en-CA", {month:"long"});
+  }
+  function renderSwitch(){
+    var el = $("aSwitch");
+    if(!el || !ACT) return;
+    var keys = [];
+    for(var k in ACT.months) keys.push(k);
+    if(keys.indexOf(ACT.current_month) < 0) keys.push(ACT.current_month);
+    keys.sort(); keys.reverse();
+    var cur = VIEW_MONTH || ACT.current_month;
+    var h = "";
+    for(var i=0;i<keys.length;i++){
+      var mk = keys[i];
+      var cls = (mk === cur) ? "on" : "";
+      var nm = monthName(mk);
+      var yr = mk.slice(2,4);
+      h += '<button class="' + cls + '" data-m="' + mk + '">' + nm + " <span class='k'>" + yr + "</span></button>";
+    }
+    el.innerHTML = h;
+  }
 
   function monthItems(month, cat, sub){
     var mo = (ACT && ACT.months) ? ACT.months[month] : null;
@@ -473,9 +507,15 @@
   function renderActuals(){
     var box = $("aBox"), note = $("aNote");
     if(!box || !ACT) return;
-    var month = ACT.current_month;
+    var month = VIEW_MONTH || ACT.current_month;
+    var isCurrent = (month === ACT.current_month);
     var m = ACT.months[month] || { total_mxn:0, count:0, by_category:{}, last_date:null };
     var meta = monthMeta();
+    if(!isCurrent){
+      var my = Number(month.slice(0,4)), mm = Number(month.slice(5,7));
+      var dim = new Date(my, mm, 0).getDate();
+      meta = { day: dim, daysIn: dim, left: 0, label: monthName(month) };
+    }
 
     var actBy = {}, actTotal = 0;
     for(var c in m.by_category){
@@ -489,7 +529,7 @@
     var pct = budTotal > 0 ? Math.round(actTotal / budTotal * 100) : 0;
 
     var tEl = $("aTitle");
-    if(tEl) tEl.innerHTML = meta.label + " so far";
+    if(tEl) tEl.innerHTML = isCurrent ? (meta.label + " so far") : (meta.label + ", closed");
 
     var h = '<div class="hm">' +
       '<div><div class="lab">Spent</div><div class="val">' + fUSD(actTotal) + '</div><div class="alt">' + fMXN(actTotal * S.rates.usd) + '</div></div>' +
@@ -500,7 +540,9 @@
     var pace = budTotal / meta.daysIn;
     var runRate = meta.day > 0 ? actTotal / meta.day : 0;
     var paceTxt = "Day " + meta.day + " of " + meta.daysIn + ". Burning " + fUSD(runRate) + "/day against a " + fUSD(pace) + "/day plan.";
-    if(actTotal === 0){
+    if(!isCurrent){
+      paceTxt = "Month closed. " + (m.count || 0) + " entries, " + fUSD(actTotal) + " out, " + (left >= 0 ? fUSD(left) + " under plan." : fUSD(Math.abs(left)) + " over plan.");
+    } else if(actTotal === 0){
       paceTxt = "Day " + meta.day + " of " + meta.daysIn + ". Nothing logged yet. Send a receipt and it shows up here.";
     } else if(runRate > pace * 1.15){
       paceTxt += " At this rate the month lands " + fUSD(Math.max(0, runRate*meta.daysIn - budTotal)) + " over plan.";
@@ -606,6 +648,9 @@
           if(d && d.ok){
             ACT = d;
             if(!ACT.months[ACT.current_month]) ACT.months[ACT.current_month] = { total_mxn:0, count:0, by_category:{}, last_date:null };
+            var sv = savedView();
+            if(sv && (sv === ACT.current_month || ACT.months[sv])) VIEW_MONTH = sv;
+            renderSwitch();
             renderActuals();
           } else { fail(); }
         })
@@ -682,6 +727,20 @@
     ev.preventDefault();
     ev.stopPropagation();
     renderActuals();
+  }, false);
+
+  var swEl = $("aSwitch");
+  if(swEl) swEl.addEventListener("click", function(ev){
+    var t = ev.target;
+    while(t && t !== this && !(t.getAttribute && t.getAttribute("data-m"))) t = t.parentNode;
+    if(!t || t === this || !t.getAttribute) return;
+    var mk = t.getAttribute("data-m");
+    if(!mk) return;
+    setView(mk === (ACT && ACT.current_month) ? null : mk);
+    renderSwitch();
+    renderActuals();
+    ev.preventDefault();
+    ev.stopPropagation();
   }, false);
 
   var refBtn = $("aRef");
